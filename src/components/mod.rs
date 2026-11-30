@@ -8,8 +8,10 @@ mod blocks;
 mod chrome;
 mod controls;
 mod servers;
+mod tour;
 
 pub use blocks::*;
 pub use chrome::*;
 pub use controls::*;
 pub use servers::*;
+pub use tour::*;

@@ -1,7 +1,7 @@
 //! Every component of otherwise-ui in one window.
 //!
 //! `cargo run --example gallery` · `-- --dark` starts in dark mode · `-- --accent "Mi Huerta"`
-//! picks an app's accent. The header has the light / dark switch and the accent menu; the
+//! picks an app's accent · `-- --tour` opens the tutorial on launch. The header has the light / dark switch and the accent menu; the
 //! blocks are drawn twice, on a light and a dark pane, whatever the window's mode.
 use gpui::*;
 use gpui_component::button::{Button, ButtonVariants as _};
@@ -45,9 +45,35 @@ struct Gallery {
     about: bool,
     locale: &'static str,
     logo: std::sync::Arc<Image>,
+    tour: Entity<Tour>,
+    anchors: TourAnchors,
+}
+
+/// The demo tour: a welcome, three marked places (one on another screen) and the end.
+fn tour_steps() -> Vec<TourStep> {
+    vec![
+        TourStep::centered("Bienvenido a la galería", "Un recorrido corto por los componentes. Usa ← y → o los botones; Esc lo cierra."),
+        TourStep::new("tour-sidebar", "La barra lateral", "Las pantallas de la app, agrupadas. El servidor y el libro activo van arriba."),
+        TourStep::new("tour-mode", "Claro u oscuro", "Cambia el modo de toda la ventana. Los bloques se ven en ambos a la vez."),
+        TourStep::new("tour-search", "Otra pantalla", "El tutorial cambió a Controles antes de mostrar este paso (TourEvent::Step)."),
+        TourStep::centered("Listo", "Vuelve a verlo con el botón Tutorial del encabezado."),
+    ]
 }
 
 impl Gallery {
+    fn new(locale: &'static str, logo: std::sync::Arc<Image>, cx: &mut Context<Self>) -> Self {
+        let tour = cx.new(|cx| Tour::new(tour_steps(), TourLabels::for_locale(locale), cx));
+        cx.subscribe(&tour, |this: &mut Gallery, _, ev: &TourEvent, cx| {
+            if let TourEvent::Step(i) = ev {
+                this.screen = if *i == 3 { Screen::Inputs } else { Screen::Overview };
+                cx.notify();
+            }
+        })
+        .detach();
+        let anchors = tour.read(cx).anchors();
+        Gallery { screen: Screen::Overview, about: false, locale, logo, tour, anchors }
+    }
+
     fn labels(&self) -> &'static Labels {
         Labels::for_locale(self.locale)
     }
@@ -129,8 +155,24 @@ impl Render for Gallery {
             ServerItem { id: "imac".into(), name: "iMac oficina".into(), state: ServerState::Offline, active: false },
         ];
         let sidebar = Sidebar::new("sidebar")
-            .header(div().pb(px(space::S4)).child(ServerSwitcher::new("servers", servers, ServerLabels::for_locale(l.locale)).subtitle("Gallery · Otherwise SAS").on_select(|_, _, _| {}).on_add(|_, _| {}).on_settings(|_, _, _| {}).on_remove(|_, _, _| {})))
-            .switcher(Button::new("book-switch").label("Otherwise SAS").ghost().small().dropdown_caret(true).dropdown_menu(|menu, _, _| menu.label("Libros").item(PopupMenuItem::new("Otherwise SAS").checked(true)).item(PopupMenuItem::new("Otherwise LLC"))))
+            .header(
+                div().pb(px(space::S4)).child(
+                    ServerSwitcher::new("servers", servers, ServerLabels::for_locale(l.locale))
+                        .subtitle("Gallery · Otherwise SAS")
+                        .on_select(|_, _, _| {})
+                        .on_add(|_, _| {})
+                        .on_settings(|_, _, _| {})
+                        .on_remove(|_, _, _| {}),
+                ),
+            )
+            .switcher(
+                Button::new("book-switch")
+                    .label("Otherwise SAS")
+                    .ghost()
+                    .small()
+                    .dropdown_caret(true)
+                    .dropdown_menu(|menu, _, _| menu.label("Libros").item(PopupMenuItem::new("Otherwise SAS").checked(true)).item(PopupMenuItem::new("Otherwise LLC"))),
+            )
             .group(
                 NavGroup::new(None::<&str>)
                     .item(nav("n-overview", "Resumen", Screen::Overview, IconName::LayoutDashboard).shortcut("⌘1").on_click(cx.listener(|this, _, _, cx| {
@@ -176,6 +218,7 @@ impl Render for Gallery {
                 menu = menu.item(PopupMenuItem::new(code.to_uppercase()).checked(code == here).on_click(move |_, _, cx| {
                     w.update(cx, |this, cx| {
                         this.locale = code;
+                        this.tour.update(cx, |t, cx| t.set_steps(tour_steps(), TourLabels::for_locale(code), cx));
                         cx.notify();
                     })
                     .ok();
@@ -189,7 +232,8 @@ impl Render for Gallery {
             .child(segment(&t, "dark", dark).child(icon(IconName::Moon, 13., if dark { t.ink } else { t.ink_muted })).on_click(cx.listener(|this, _, w, cx| this.set_dark(true, w, cx))));
         let header = AppHeader::new(logo_mark(LOGO), "otherwise-ui")
             .subtitle(format!("{} · {}", if dark { "dark" } else { "light" }, accents::ALL.iter().find(|(_, a)| *a == current).map(|(n, _)| *n).unwrap_or("custom")))
-            .center(mode)
+            .center(div().relative().child(mode).child(self.anchors.mark("tour-mode")))
+            .action(ghost_button(&t, "h-tour").child("Tutorial").on_click(cx.listener(|this, _, w, cx| this.tour.update(cx, |tour, cx| tour.start(w, cx)))))
             .action(lang_menu)
             .action(accent_menu)
             .action(icon_button(&t, "h-bot", true).child(icon(IconName::Bot, tokens::icon::TOOLBAR, t.ink)))
@@ -209,7 +253,7 @@ impl Render for Gallery {
                 .flex_col()
                 .gap(px(space::S6))
                 .max_w(px(560.))
-                .child(search_frame(&t).w(px(260.)).child(div().text_color(t.ink_faint).child("Buscar…")))
+                .child(search_frame(&t).relative().w(px(260.)).child(div().text_color(t.ink_faint).child("Buscar…")).child(self.anchors.mark("tour-search")))
                 .child(labelled(&t, "Nombre", input_frame(&t).child("Tomate cherry")))
                 .child(setting_row(
                     &t,
@@ -238,7 +282,7 @@ impl Render for Gallery {
             .text_color(t.ink)
             .font_family(tokens::SANS)
             .child(header)
-            .child(div().flex().flex_1().min_h_0().child(sidebar).child(div().flex_1().min_w_0().h_full().child(body)))
+            .child(div().flex().flex_1().min_h_0().child(div().relative().h_full().child(sidebar).child(self.anchors.mark("tour-sidebar"))).child(div().flex_1().min_w_0().h_full().child(body)))
             .child(footer)
             .when(self.about, |d| {
                 d.child(
@@ -262,6 +306,7 @@ impl Render for Gallery {
                 size::HEADER,
                 size::FOOTER
             ))))
+            .child(self.tour.clone())
     }
 }
 
@@ -270,6 +315,7 @@ use gpui::prelude::FluentBuilder as _;
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let dark = args.iter().any(|a| a == "--dark");
+    let start_tour = args.iter().any(|a| a == "--tour");
     let pick = args
         .iter()
         .position(|a| a == "--accent")
@@ -284,7 +330,11 @@ fn main() {
         cx.spawn(async move |cx| {
             cx.open_window(options, |window, cx| {
                 let logo = std::sync::Arc::new(Image::from_bytes(ImageFormat::Svg, ICON.as_bytes().to_vec()));
-                let view = cx.new(|_| Gallery { screen: Screen::Overview, about: false, locale: "es", logo });
+                let view = cx.new(|cx| Gallery::new("es", logo, cx));
+                if start_tour {
+                    let tour = view.read(cx).tour.clone();
+                    tour.update(cx, |t, cx| t.start(window, cx));
+                }
                 cx.new(|cx| Root::new(view, window, cx))
             })
             .expect("open window");

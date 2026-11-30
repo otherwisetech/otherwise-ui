@@ -7,7 +7,7 @@
 //! - [`theme`]: the shared light / dark palette, [`Accent`], [`Theme`], the appearance switch.
 //! - [`components`]: the shared chrome ([`Sidebar`], [`AppHeader`], [`AppFooter`],
 //!   [`AboutModal`], [`PrivacyNote`]) and building blocks (buttons, card, alert card, stat tile,
-//!   progress bar, empty state, chips, segmented control).
+//!   progress bar, empty state, chips, segmented control), and [`Tour`], a first-run tutorial.
 //! - [`labels`]: the crate's own words in es / en / pt / fr, for apps that want them. Every
 //!   component takes its text from the caller, so the app's i18n stays in charge.
 //!

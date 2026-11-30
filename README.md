@@ -16,6 +16,9 @@ of every Otherwise Technologies desktop app, so the whole family looks like one 
   segmented control, chips, `card`, `alert_card`, `banner`, `stat_tile`, `progress_bar`,
   `empty_state`, `privacy_note` ("Tus datos están en este computador"), `vcity_card`, `toast`,
   `setting_row`, `assistant_button` (⌘J).
+- **Tour** (`Tour`): a first-run tutorial with coach marks: the window dims, the place a step
+  talks about is cut out and outlined, and a card says what it is ("Paso 2 de 5", Atrás /
+  Siguiente / Saltar / Listo, ← → Enter Esc). Words in es / en / pt / fr (`TourLabels`).
 - **Labels** (`labels`): the crate's own words in es / en / pt / fr. Components never translate:
   every string comes from the app's i18n.
 
@@ -41,6 +44,7 @@ div()
 ```bash
 cargo run --example gallery                     # light, Hub accent
 cargo run --example gallery -- --dark --accent "Mi Huerta"
+cargo run --example gallery -- --tour           # opens the tutorial on launch
 ```
 
 It renders every component, with the blocks on a light and a dark pane side by side, a light /
