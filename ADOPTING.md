@@ -58,6 +58,38 @@ each with a state (`ServerState`: the tile's dot), its own words (`ServerLabels`
 `ServerLabels::for_locale`) and callbacks (`on_select`, `on_add`, `on_settings`, `on_remove`).
 It does no networking; the app gets its servers from `otherwise-remote`.
 
+**Tour** (0.1.4): a first-run tutorial. The app owns an `Entity<Tour>`, renders it as the
+**last child of its `.relative()` root**, and marks each place a step points at with an invisible
+anchor (the marked element must be `.relative()`):
+
+```rust
+// build (once)
+let steps = vec![
+    TourStep::centered(t!("tour.welcome.title"), t!("tour.welcome.body")),
+    TourStep::new("sidebar", t!("tour.sidebar.title"), t!("tour.sidebar.body")),
+    TourStep::new("inbox", t!("tour.inbox.title"), t!("tour.inbox.body")).placement(TourPlacement::Below),
+    TourStep::centered(t!("tour.done.title"), t!("tour.done.body")),
+];
+let tour = cx.new(|cx| Tour::new(steps, TourLabels::for_locale(&locale), cx));
+cx.subscribe(&tour, |this, _, ev: &TourEvent, cx| match ev {
+    // switch to the screen a step points at before it shows
+    TourEvent::Step(i) => this.show_screen_for_tour_step(*i, cx),
+    // remember it (the crate stores nothing): bump TOUR_VERSION to show a new tour again
+    TourEvent::Finished | TourEvent::Skipped => this.save_setting_tour_seen(TOUR_VERSION, cx),
+}).detach();
+let anchors = tour.read(cx).anchors(); // keep a clone in the view
+
+// render
+sidebar_wrapper.relative().child(self.anchors.mark("sidebar"));
+root.relative().child(content).child(self.tour.clone())
+
+// first launch (after the window opens), and a "Ver tutorial" item in the Help menu / settings
+if settings.tour_seen < Some(TOUR_VERSION) { tour.update(cx, |t, cx| t.start(window, cx)); }
+```
+
+A step whose anchor is not on screen shows centred. `set_steps` swaps the steps and words when
+the language changes. Keep it short: 4–7 steps, one sentence or two each.
+
 Suites with one accent per tool (Voltia, Surco, Brújula) replace their `set_accent` with
 `otherwise_ui::set_accent(accent, cx)` and their `Accent` with `otherwise_ui::Accent` (same
 fields: `light`, `dark`, `brand`).
